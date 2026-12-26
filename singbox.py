@@ -264,6 +264,21 @@ def start_singbox(link, listen_port=PORT):
     sys.exit(1)
 
 
+_PROXY_URL = None
+
+
+def ensure_proxy():
+    """起一次 sing-box 并缓存 proxy URL（换票 / API / 网页续期共用同一个进程）。"""
+    global _PROXY_URL
+    if _PROXY_URL:
+        return _PROXY_URL
+    link = (os.environ.get("NODE_LINK") or "").strip()
+    if not link:
+        return None
+    _PROXY_URL = start_singbox(link)
+    return _PROXY_URL
+
+
 def stop_singbox():
     global _PROC
     if _PROC and _PROC.poll() is None:
