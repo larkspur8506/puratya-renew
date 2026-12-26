@@ -84,6 +84,17 @@ def _new_session() -> requests.Session:
         "User-Agent": UA,
         "Accept": "text/html,application/json,*/*",
     })
+    # 换票请求走 NODE_LINK 代理（住宅出口）：MWS 已封 GitHub runner 的机房 IP
+    # （OAuth 回调被 302 到 /login?error=datacenter），走住宅出口才能完成换票。
+    if os.environ.get("MWS_OAUTH_PROXY", "1") != "0":
+        try:
+            from singbox import ensure_proxy
+            proxy = ensure_proxy()
+            if proxy:
+                sess.proxies.update({"http": proxy, "https": proxy})
+                print("[i] 换票会话走代理: {}".format(proxy))
+        except Exception as e:  # 起代理失败不阻断，退回直连（保留原行为）
+            print("[!] 换票代理启动失败，退回直连: {}".format(e))
     return sess
 
 

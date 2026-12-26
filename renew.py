@@ -53,6 +53,20 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
 COOKIE_NAME = "__Host-mrtcloud_token"
 
 
+def _api_proxies():
+    """MWS API 也走 NODE_LINK 代理（与换票同住宅出口；MWS_OAUTH_PROXY=0 可关）。"""
+    if os.environ.get("MWS_OAUTH_PROXY", "1") == "0":
+        return None
+    try:
+        from singbox import ensure_proxy
+        proxy = ensure_proxy()
+        if proxy:
+            return {"http": proxy, "https": proxy}
+    except Exception:
+        pass
+    return None
+
+
 def http(path, method="GET", token=None):
     """请求 API，返回 (status_code, body)。网络异常返回 (0, 错误信息)。"""
     headers = {
@@ -68,7 +82,8 @@ def http(path, method="GET", token=None):
     if method != "GET":
         headers["Content-Type"] = "application/json"
     try:
-        resp = requests.request(method, API + path, headers=headers, timeout=30)
+        resp = requests.request(method, API + path, headers=headers, timeout=30,
+                                proxies=_api_proxies())
         return resp.status_code, resp.text
     except requests.RequestException as e:
         return 0, str(e)
@@ -356,10 +371,10 @@ def main():
         node_link = (os.environ.get("NODE_LINK") or "").strip()
         if node_link and os.environ.get("MWS_WEB_RENEW", "1") != "0":
             try:
-                from singbox import start_singbox
+                from singbox import ensure_proxy
                 from web_renew import renew_bots_via_web
 
-                proxy = start_singbox(node_link)
+                proxy = ensure_proxy()
                 ids = [oid for _, oid, _, _, _ in manual]
                 headless = os.environ.get("MWS_HEADLESS", "0") != "0"
                 res = renew_bots_via_web(
